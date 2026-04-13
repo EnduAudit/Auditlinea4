@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Audit">
+<meta name="theme-color" content="#0f2540">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Audit di Processo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{--navy:#0f2540;--navy-mid:#1a3a5c;--accent:#c0392b;--green:#1a6b3a;--green-bg:#eaf5ee;--green-border:#a3d4b2;--red-bg:#fdf0ef;--red-border:#f0b0a8;--yellow-bg:#fffbe6;--yellow-border:#c8960a;--border:#e0e0dc;--surface:#f7f6f3;--card:#ffffff;--text:#1a1a18;--subtext:#6b6b66;--label:#9a9a94;}
+html{font-size:16px;-webkit-text-size-adjust:100%;}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--surface);color:var(--text);min-height:100vh;min-height:-webkit-fill-available;padding-bottom:5rem;-webkit-tap-highlight-color:transparent;}
+.app-header{background:var(--navy);color:#fff;padding:env(safe-area-inset-top,0px) 1.25rem 0.9rem;padding-top:calc(env(safe-area-inset-top,0px) + 1rem);position:sticky;top:0;z-index:100;}
+.app-header h1{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:1px;}
+.app-header .sub{font-size:10px;opacity:0.5;font-family:'IBM Plex Mono',monospace;}
+.progress-bar-wrap{background:var(--navy);padding:0 1.25rem 0.75rem;}
+.progress-track{height:3px;background:rgba(255,255,255,0.15);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;background:#4fc38a;border-radius:2px;transition:width 0.35s ease;width:0%;}
+.progress-label{font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.45);margin-top:3px;}
+.wrap{max-width:680px;margin:0 auto;padding:1rem 0.9rem 0;}
+.meta-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.1rem;margin-bottom:1rem;}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;}
+.field-group{display:flex;flex-direction:column;gap:4px;}
+.field-group label{font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em;color:var(--label);font-family:'IBM Plex Mono',monospace;}
+.field-group input,.field-group select{border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:15px;font-family:'IBM Plex Sans',sans-serif;background:var(--surface);color:var(--text);-webkit-appearance:none;appearance:none;transition:border-color 0.15s;width:100%;}
+.field-group input:focus,.field-group select:focus{outline:none;border-color:var(--navy-mid);background:#fff;}
+.select-wrap{position:relative;}
+.select-wrap::after{content:'\25BE';position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--subtext);font-size:12px;pointer-events:none;}
+.score-strip{display:flex;align-items:center;gap:10px;background:var(--navy);border-radius:10px;padding:0.8rem 1rem;margin-bottom:1rem;color:#fff;}
+.score-main{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:500;min-width:58px;}
+.score-track{flex:1;height:4px;background:rgba(255,255,255,0.15);border-radius:3px;overflow:hidden;}
+.score-fill{height:100%;border-radius:3px;transition:width 0.3s,background-color 0.3s;width:0%;}
+.score-pct{font-family:'IBM Plex Mono',monospace;font-size:12px;opacity:0.6;min-width:34px;text-align:right;}
+.section-card{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:0.85rem;overflow:hidden;}
+.section-header{background:var(--navy);padding:0.6rem 1rem;display:flex;align-items:center;}
+.section-tag{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;color:#fff;letter-spacing:0.08em;}
+.section-count{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.4);}
+.question-row{padding:0.9rem 1rem 0.8rem;border-bottom:1px solid var(--border);transition:background 0.2s;}
+.question-row:last-child{border-bottom:none;}
+.question-row.answered-ok{background:#f4fbf7;}
+.question-row.answered-ko{background:#fef5f4;}
+.question-row.answered-na{background:#fffdf0;}
+.q-text{font-size:14px;line-height:1.45;color:var(--text);margin-bottom:9px;}
+.btn-group{display:flex;gap:8px;}
+.btn-ok,.btn-ko,.btn-na{flex:1;padding:10px 0;border-radius:8px;font-size:14px;font-weight:500;font-family:'IBM Plex Mono',monospace;letter-spacing:0.08em;cursor:pointer;transition:background 0.15s,border-color 0.15s,color 0.15s;border:2px solid var(--border);background:var(--surface);color:var(--subtext);-webkit-appearance:none;appearance:none;}
+.btn-ok.active{background:var(--green-bg);border-color:var(--green);color:var(--green);}
+.btn-ko.active{background:var(--red-bg);border-color:var(--accent);color:var(--accent);}
+.btn-na.active{background:var(--yellow-bg);border-color:var(--yellow-border);color:#8a6500;}
+.ko-note-wrap{margin-top:8px;display:none;}
+.ko-note-wrap.visible{display:block;}
+.ko-field{margin-bottom:6px;}
+.ko-note-label{font-size:9px;text-transform:uppercase;letter-spacing:0.07em;color:var(--accent);font-family:'IBM Plex Mono',monospace;margin-bottom:4px;display:flex;align-items:center;gap:4px;}
+.ko-note-label::before{content:'';display:inline-block;width:5px;height:5px;background:var(--accent);border-radius:50%;}
+.ko-note-wrap textarea,.ko-note-wrap input[type=text]{width:100%;border:1px solid var(--red-border);border-radius:8px;padding:8px 10px;font-size:14px;font-family:'IBM Plex Sans',sans-serif;background:#fff;color:var(--text);-webkit-appearance:none;}
+.ko-note-wrap textarea{resize:none;min-height:68px;}
+.ko-note-wrap textarea:focus,.ko-note-wrap input[type=text]:focus{outline:none;border-color:var(--accent);}
+.ko-note-wrap textarea::placeholder,.ko-note-wrap input[type=text]::placeholder{color:#c8b8b5;}
+.note-finale-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.1rem;margin-bottom:1rem;}
+.note-finale-card label{display:block;font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em;color:var(--label);font-family:'IBM Plex Mono',monospace;margin-bottom:6px;}
+.note-finale-card textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:14px;font-family:'IBM Plex Sans',sans-serif;background:var(--surface);color:var(--text);resize:none;min-height:80px;-webkit-appearance:none;}
+.note-finale-card textarea:focus{outline:none;border-color:var(--navy-mid);background:#fff;}
+.submit-wrap{position:fixed;bottom:0;left:0;right:0;background:rgba(247,246,243,0.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:0.75rem 0.9rem;padding-bottom:calc(0.75rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);z-index:50;}
+.submit-inner{max-width:680px;margin:0 auto;}
+.submit-btn{width:100%;padding:14px;background:var(--navy);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:500;font-family:'IBM Plex Sans',sans-serif;cursor:pointer;transition:opacity 0.2s;-webkit-appearance:none;}
+.submit-btn:active{opacity:0.8;}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,37,64,0.6);z-index:999;align-items:flex-end;justify-content:center;padding:1rem;padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px));}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--card);border-radius:16px;padding:1.4rem;width:100%;max-width:480px;}
+.modal h2{font-size:16px;font-weight:500;margin-bottom:0.4rem;}
+.modal-summary{background:var(--surface);border-radius:8px;padding:0.8rem 0.9rem;margin:0.75rem 0 1rem;font-size:13px;line-height:1.65;color:var(--subtext);font-family:'IBM Plex Mono',monospace;}
+.modal-summary strong{color:var(--text);}
+.modal-actions{display:flex;gap:8px;}
+.modal-btn{flex:1;padding:11px;border-radius:9px;font-size:14px;font-weight:500;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;border:1px solid var(--border);background:var(--surface);color:var(--text);}
+.modal-btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);}
+.success-banner{background:var(--green-bg);border:1px solid var(--green-border);border-radius:10px;padding:0.9rem 1rem;margin:0.75rem 0;font-size:13px;color:var(--green);line-height:1.5;display:none;}
+.success-banner.visible{display:block;}
+.install-hint{background:#fff8e6;border:1px solid #f5d78a;border-radius:10px;padding:0.8rem 1rem;margin-bottom:1rem;font-size:12px;color:#7a5c00;line-height:1.5;display:flex;gap:8px;align-items:flex-start;}
+.install-hint button{margin-top:6px;font-size:11px;background:none;border:none;color:#7a5c00;text-decoration:underline;cursor:pointer;padding:0;font-family:'IBM Plex Sans',sans-serif;}
+@media(max-width:380px){.meta-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="app-header">
+  <h1>Audit di Processo</h1>
+  <div class="sub" id="date-display"></div>
+</div>
+<div class="progress-bar-wrap">
+  <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="progress-label" id="progress-label">0 / 0 domande compilate</div>
+</div>
+<div class="wrap">
+  <div class="install-hint" id="install-hint">
+    <span style="font-size:18px;flex-shrink:0;">&#128242;</span>
+    <div><strong>Installa come app:</strong> tocca <strong>Condividi</strong> in Safari, poi <strong>"Aggiungi a schermata Home"</strong>.
+    <br><button onclick="document.getElementById('install-hint').style.display='none'">Chiudi</button></div>
+  </div>
+  <div class="meta-card">
+    <div class="meta-grid">
+      <div class="field-group">
+        <label>Compilatore *</label>
+        <input type="text" id="compilatore" placeholder="Nome e cognome" autocomplete="name" />
+      </div>
+      <div class="field-group">
+        <label>Reparto</label>
+        <input type="text" id="reparto" value="Linea 4" readonly style="background:#e8e8e4;color:var(--subtext);cursor:default;" />
+      </div>
+    </div>
+  </div>
+  <div class="score-strip">
+    <div class="score-main" id="score-num">0 / 0</div>
+    <div class="score-track"><div class="score-fill" id="score-fill"></div></div>
+    <div class="score-pct" id="score-pct">&#8212;</div>
+  </div>
+  <div id="form-body"></div>
+  <div class="note-finale-card">
+    <label>Note generali (opzionale)</label>
+    <textarea id="note-generali" placeholder="Eventuali osservazioni, note aggiuntive..."></textarea>
+  </div>
+  <div class="success-banner" id="success-banner"></div>
+</div>
+<div class="submit-wrap">
+  <div class="submit-inner">
+    <button class="submit-btn" id="submit-btn" onclick="handleSubmit()">Genera PDF e scarica report</button>
+  </div>
+</div>
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>Conferma report</h2>
+    <div class="modal-summary" id="modal-summary"></div>
+    <div class="modal-actions">
+      <button class="modal-btn" onclick="closeModal()">Annulla</button>
+      <button class="modal-btn primary" onclick="confirmSubmit()">Scarica PDF</button>
+    </div>
+  </div>
+</div>
+<script>
+var LOGO_B64 = 'data:image/jpeg;base64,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';
+var SECTIONS = [
+  {id:'OP05',label:'OP05',questions:[
+    'Verifica conoscenza metodo di lavoro',
+    'Esatta compilazione registro carico',
+    'Esatta compilazione registro verifica sensori',
+    'Verifica conformità imballo precarico'
+  ]},
+  {id:'OP10',label:'OP10',questions:[
+    'Verifica conoscenza metodo di lavoro',
+    'Esatta compilazione registro SPC10',
+    'Esatta compilazione registro controllo assenza bave su frame 308A',
+    'Presenza tamponi e alesametri'
+  ]},
+  {id:'OP20',label:'OP20',questions:[
+    'Verifica funzionamento controllo apertura fori al 100% in automatico'
+  ]},
+  {id:'OP5060',label:'OP50/60',questions:[
+    'Verifica conoscenza metodo di lavoro',
+    'Esatta compilazione registro SPC50/60',
+    'Presenza tamponi e scarsette',
+    'Esatta compilazione registro controllo assenza bave su n°3 fori canali olio cover'
+  ]},
+  {id:'OP70',label:'OP70',questions:[
+    'Verifica conoscenza metodo di lavoro',
+    'Esatta compilazione registro SPC70',
+    'Presenza tamponi e alesametri',
+    'Esatta compilazione registri carta run bareni 25,8 mm'
+  ]},
+  {id:'OP95',label:'OP95',questions:[
+    'Verifica oggettivazione materiale in ingresso dopo impregnazione'
+  ]},
+  {id:'OP105',label:'OP105',questions:[
+    'Funzionamento automatico controllo apertura canali olio frame 308A'
+  ]},
+  {id:'OP110b',label:'OP110',questions:[
+    'Verifica conoscenza metodo di lavoro',
+    'Esatta compilazione registro SPC110',
+    'Presenza calibro'
+  ]},
+  {id:'OP120b',label:'OP120',questions:[
+    'Compilazione registri pz impregnabili e di scarto P.T.',
+    'Passaggio pezzi trappola'
+  ]},
+  {id:'OP121',label:'OP121',questions:[
+    'Verifica conoscenza metodo di lavoro',
+    'Verifica conoscenza ciclo di controllo',
+    'Esatta compilazione registro'
+  ]},
+  {id:'M122b',label:'M122 / M123',questions:[
+    'Verifica conoscenza ciclo di controllo',
+    'Compilazione presenza e funzionamento timbro',
+    'Funzionamento monitor di registrazione pezzo controllato e identificazione scarto',
+    'Corretta segnalazione particolari di scarto definitivo + Rework',
+    'Verifica conoscenza QA ultimi reclami',
+    'Presenza ciclo di controllo e defect book',
+    'Utilizzo del tempo a disposizione per il controllo'
+  ]},
+  {id:'FWb',label:'Firewall',questions:[
+    'Verifica conoscenza ciclo di controllo',
+    'Pulizia banco di controllo',
+    'Conoscenza ed utilizzo ciclo di controllo, defect book + QA',
+    'Formazione operatori, applicazione e funzionamento timbro',
+    'Posizione DMC finale',
+    'Utilizzo label per la spedizione e esatta posizione su contenitore'
+  ]},
+];
+var answers={},notes={},responsabili={},TOTAL=0;
+(function(){
+  var body=document.getElementById('form-body');
+  SECTIONS.forEach(function(sec){
+    TOTAL+=sec.questions.length;
+    var card=document.createElement('div');
+    card.className='section-card';
+    var hdr='<div class="section-header"><span class="section-tag">'+sec.label+'</span><span class="section-count" id="cnt-'+sec.id+'">0 / '+sec.questions.length+'</span></div>';
+    var rows='';
+    sec.questions.forEach(function(q,qi){
+      var k=sec.id+'_'+qi,sl=sec.questions.length,sid=sec.id;
+      rows+='<div class="question-row" id="row-'+k+'">'+
+        '<div class="q-text">'+q+'</div>'+
+        '<div class="btn-group">'+
+          '<button class="btn-ok" id="ok-'+k+'" onclick="setAnswer(&quot;'+k+'&quot;,&quot;ok&quot;,&quot;'+sid+'&quot;,'+sl+')">OK</button>'+
+          '<button class="btn-ko" id="ko-'+k+'" onclick="setAnswer(&quot;'+k+'&quot;,&quot;ko&quot;,&quot;'+sid+'&quot;,'+sl+')">KO</button>'+
+          '<button class="btn-na" id="na-'+k+'" onclick="setAnswer(&quot;'+k+'&quot;,&quot;na&quot;,&quot;'+sid+'&quot;,'+sl+')">N.A.</button>'+
+        '</div>'+
+        '<div class="ko-note-wrap" id="note-wrap-'+k+'">'+
+          '<div class="ko-field"><div class="ko-note-label">Motivazione obbligatoria</div>'+
+          '<textarea id="note-'+k+'" placeholder="Descrivi il problema..."></textarea></div>'+
+          '<div class="ko-field"><div class="ko-note-label">Responsabile azione correttiva</div>'+
+          '<input type="text" id="resp-'+k+'" placeholder="Nome responsabile" /></div>'+
+        '</div>'+
+      '</div>';
+    });
+    card.innerHTML=hdr+rows;
+    body.appendChild(card);
+  });
+  document.getElementById('progress-label').textContent='0 / '+TOTAL+' domande compilate';
+  document.getElementById('score-num').textContent='0 / '+TOTAL;
+})();
+SECTIONS.forEach(function(sec){
+  sec.questions.forEach(function(_,qi){
+    var k=sec.id+'_'+qi;
+    var ne=document.getElementById('note-'+k);
+    var re=document.getElementById('resp-'+k);
+    if(ne) ne.addEventListener('input',function(){notes[k]=this.value;});
+    if(re) re.addEventListener('input',function(){responsabili[k]=this.value;});
+  });
+});
+document.getElementById('date-display').textContent=new Date().toLocaleDateString('it-IT',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+function setAnswer(key,val,secId,secLen){
+  answers[key]=val;
+  document.getElementById('ok-'+key).className='btn-ok'+(val==='ok'?' active':'');
+  document.getElementById('ko-'+key).className='btn-ko'+(val==='ko'?' active':'');
+  document.getElementById('na-'+key).className='btn-na'+(val==='na'?' active':'');
+  document.getElementById('row-'+key).className='question-row answered-'+val;
+  var nw=document.getElementById('note-wrap-'+key);
+  if(val==='ko'){nw.className='ko-note-wrap visible';setTimeout(function(){document.getElementById('note-'+key).focus();},150);}
+  else{nw.className='ko-note-wrap';notes[key]='';responsabili[key]='';}
+  updateScore(secId,secLen);
+}
+function updateScore(secId,secLen){
+  var ta=Object.keys(answers).length,tok=0;
+  Object.values(answers).forEach(function(v){if(v==='ok')tok++;});
+  var pct=ta>0?Math.round(tok/TOTAL*100):0;
+  document.getElementById('score-num').textContent=tok+' / '+TOTAL;
+  document.getElementById('score-pct').textContent=ta>0?pct+'%':'\u2014';
+  var sf=document.getElementById('score-fill');
+  sf.style.width=pct+'%';
+  sf.style.backgroundColor=pct>=80?'#4fc38a':pct>=50?'#f0a500':'#e05c4e';
+  document.getElementById('progress-fill').style.width=Math.round(ta/TOTAL*100)+'%';
+  document.getElementById('progress-label').textContent=ta+' / '+TOTAL+' domande compilate';
+  if(secId){
+    var sa=0;
+    SECTIONS.forEach(function(sec){if(sec.id!==secId)return;sec.questions.forEach(function(_,qi){if(answers[secId+'_'+qi])sa++;});});
+    document.getElementById('cnt-'+secId).textContent=sa+' / '+secLen;
+  }
+}
+function handleSubmit(){
+  var comp=document.getElementById('compilatore').value.trim();
+  var rep=document.getElementById('reparto').value.trim();
+  if(!comp||!rep){alert('Inserisci il nome del compilatore.');return;}
+  var missing=0;
+  SECTIONS.forEach(function(sec){sec.questions.forEach(function(_,qi){if(!answers[sec.id+'_'+qi])missing++;});});
+  if(missing>0){alert('Attenzione: '+missing+' domande senza risposta.');return;}
+  var mn=[];
+  SECTIONS.forEach(function(sec){sec.questions.forEach(function(q,qi){var k=sec.id+'_'+qi;if(answers[k]==='ko'&&(!notes[k]||!notes[k].trim()))mn.push(sec.label+': '+q.substring(0,45)+'...');});});
+  if(mn.length>0){alert('Motivazione mancante per:\n\n'+mn.join('\n'));return;}
+  var tok=Object.values(answers).filter(function(v){return v==='ok';}).length;
+  var tko=Object.values(answers).filter(function(v){return v==='ko';}).length;
+  var tna=Object.values(answers).filter(function(v){return v==='na';}).length;
+  var pct=Math.round(tok/TOTAL*100);
+  var ds=new Date().toLocaleDateString('it-IT',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('modal-summary').innerHTML='<strong>'+comp+'</strong> \u2014 '+rep+'<br>'+ds+'<br><br>OK: <strong>'+tok+'</strong> &nbsp;|&nbsp; KO: <strong>'+tko+'</strong> &nbsp;|&nbsp; N.A.: <strong>'+tna+'</strong> &nbsp;|&nbsp; Conformit\u00e0: <strong>'+pct+'%</strong>';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function confirmSubmit(){closeModal();generatePDF();}
+function generatePDF(){
+  var comp=document.getElementById('compilatore').value.trim();
+  var rep=document.getElementById('reparto').value.trim();
+  var ds=new Date().toLocaleDateString('it-IT',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  var ng=document.getElementById('note-generali').value.trim();
+  var tok=Object.values(answers).filter(function(v){return v==='ok';}).length;
+  var tko=Object.values(answers).filter(function(v){return v==='ko';}).length;
+  var tna=Object.values(answers).filter(function(v){return v==='na';}).length;
+  var pct=Math.round(tok/TOTAL*100);
+  var doc=new jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  var W=210,M=14,CW=W-M*2;
+  doc.setFillColor(15,37,64);doc.rect(0,0,W,34,'F');
+  try{doc.addImage(LOGO_B64,'JPEG',W-52,4,38,18);}catch(e){}
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(15);
+  doc.text('AUDIT DI PROCESSO',M,13);
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);
+  doc.text('Endurance S.p.A.   |   '+ds,M,20);
+  doc.text('Compilatore: '+comp+'   |   Reparto: '+rep,M,27);
+  var sc=pct>=80?[26,107,58]:pct>=50?[176,109,0]:[192,57,43];
+  doc.setFillColor(sc[0],sc[1],sc[2]);doc.roundedRect(M,38,CW,11,3,3,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(10);
+  doc.text('Conformita: '+tok+' OK / '+tko+' KO / '+tna+' N.A.  ('+pct+'%)',M+5,45.5);
+  var y=55;
+  SECTIONS.forEach(function(sec){
+    if(y>265){doc.addPage();y=14;}
+    doc.setFillColor(224,228,234);doc.rect(M,y,CW,8,'F');
+    doc.setTextColor(15,37,64);doc.setFont('helvetica','bold');doc.setFontSize(9);
+    doc.text(sec.label,M+3,y+5.5);
+    var so=0,sk=0,sn=0;
+    sec.questions.forEach(function(_,qi){var a=answers[sec.id+'_'+qi];if(a==='ok')so++;else if(a==='ko')sk++;else if(a==='na')sn++;});
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80,80,80);
+    doc.text('OK:'+so+' KO:'+sk+' N.A.:'+sn,W-M-36,y+5.5);
+    y+=10;
+    sec.questions.forEach(function(qText,qi){
+      if(y>272){doc.addPage();y=14;}
+      var key=sec.id+'_'+qi,ans=answers[key];
+      var nota=(notes[key]||'').trim(),resp=(responsabili[key]||'').trim();
+      var nl=nota?doc.splitTextToSize('Motivazione: '+nota,CW-10):[];
+      var rl=resp?doc.splitTextToSize('Responsabile: '+resp,CW-10):[];
+      var eh=(nl.length*4)+(rl.length*4);
+      var rh=(nota||resp)?Math.max(11,10+eh):9;
+      var br=ans==='ok'?245:ans==='ko'?253:ans==='na'?255:250;
+      var bg=ans==='ok'?251:ans==='ko'?240:ans==='na'?251:250;
+      var bb=ans==='ok'?247:ans==='ko'?239:ans==='na'?220:250;
+      doc.setFillColor(br,bg,bb);doc.rect(M,y,CW,rh,'F');
+      doc.setTextColor(26,26,24);doc.setFont('helvetica','normal');doc.setFontSize(8.5);
+      var ql=doc.splitTextToSize(qText,CW-26);doc.text(ql,M+3,y+6);
+      if(ans==='ok'){doc.setFillColor(26,107,58);doc.roundedRect(W-M-17,y+1.5,15,6,1.5,1.5,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text('OK',W-M-9.5,y+6,{align:'center'});}
+      else if(ans==='ko'){doc.setFillColor(192,57,43);doc.roundedRect(W-M-17,y+1.5,15,6,1.5,1.5,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text('KO',W-M-9.5,y+6,{align:'center'});}
+      else if(ans==='na'){doc.setFillColor(200,150,10);doc.roundedRect(W-M-17,y+1.5,15,6,1.5,1.5,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text('N.A.',W-M-9.5,y+6,{align:'center'});}
+      var ey=y+10.5;
+      if(nota){doc.setTextColor(150,40,30);doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.text(nl,M+3,ey);ey+=nl.length*4;}
+      if(resp){doc.setTextColor(30,60,120);doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.text(rl,M+3,ey);}
+      doc.setDrawColor(220,220,215);doc.setLineWidth(0.2);doc.line(M,y+rh,M+CW,y+rh);
+      y+=rh+1;
+    });
+    y+=4;
+  });
+  if(ng){
+    if(y>255){doc.addPage();y=14;}
+    doc.setFillColor(240,240,235);
+    var ngl=doc.splitTextToSize(ng,CW-6);
+    var ngh=Math.max(12,8+ngl.length*5);
+    doc.rect(M,y,CW,ngh,'F');
+    doc.setTextColor(15,37,64);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text('Note generali:',M+3,y+6);
+    doc.setFont('helvetica','normal');doc.setTextColor(26,26,24);doc.text(ngl,M+3,y+11);
+  }
+  var pages=doc.getNumberOfPages();
+  for(var i=1;i<=pages;i++){
+    doc.setPage(i);doc.setFillColor(15,37,64);doc.rect(0,288,W,9,'F');
+    doc.setTextColor(255,255,255);doc.setFont('helvetica','normal');doc.setFontSize(7);
+    doc.text('Endurance S.p.A. \u2014 Audit di Processo',M,293.5);
+    doc.text('Pag. '+i+'/'+pages+' \u2014 '+new Date().toLocaleString('it-IT'),W-M,293.5,{align:'right'});
+  }
+  var fname='audit_'+rep.replace(/\s/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.pdf';
+  doc.save(fname);
+  var banner=document.getElementById('success-banner');
+  banner.innerHTML='&#10003; <strong>PDF scaricato:</strong> '+fname+'<br><br>'+
+    '<button onclick="window.location.reload()" style="width:100%;padding:12px;background:#0f2540;color:#fff;border:none;border-radius:8px;font-size:15px;font-family:IBM Plex Sans,sans-serif;font-weight:500;cursor:pointer;margin-top:4px;">Nuovo audit</button>';
+  banner.className='success-banner visible';
+}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(e){console.log('SW:',e);});});}
+if(window.navigator.standalone){document.getElementById('install-hint').style.display='none';}
+</script>
+</body>
+</html>
